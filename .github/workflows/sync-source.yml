@@ -15,8 +15,10 @@ jobs:
 
       - name: Download project files
         run: |
-          curl -fsSL -o /tmp/jarvis-source.zip "https://jarvis-s47j61-preview.freebuff.site/source/jarvis-source.zip"
-          unzip -q -o /tmp/jarvis-source.zip -d .
+          set -x
+          curl -fsSL --retry 3 -o /tmp/jarvis-source.zip "https://jarvis-s47j61-preview.freebuff.site/source/jarvis-source.zip"
+          ls -l /tmp/jarvis-source.zip
+          python3 -c "import zipfile; zipfile.ZipFile('/tmp/jarvis-source.zip').extractall('.')"
           rm -f .github/workflows/sync-source.yml
 
       - name: Commit files
@@ -30,4 +32,4 @@ jobs:
             git commit -m "Update Jarvis project files"
             git push
           fi
-# sync 2026-12-27b
+# sync 2026-12-27c
