@@ -15,10 +15,15 @@ jobs:
 
       - name: Download project files
         run: |
-          set -x
-          curl -fsSL --retry 3 -o /tmp/jarvis-source.zip "https://jarvis-s47j61-preview.freebuff.site/source/jarvis-source.zip"
-          ls -l /tmp/jarvis-source.zip
-          python3 -c "import zipfile; zipfile.ZipFile('/tmp/jarvis-source.zip').extractall('.')"
+          code=$(curl -sSL --retry 2 -o /tmp/jarvis-source.zip -w "%{http_code} %{size_download} %{content_type}" "https://jarvis-s47j61-preview.freebuff.site/source/jarvis-source.zip") || code="curl exit $?"
+          echo "download: $code"
+          {
+            echo "download: $code"
+            echo "file: $(file /tmp/jarvis-source.zip 2>&1 || true)"
+            echo "head: $(head -c 200 /tmp/jarvis-source.zip | tr -d '\000' | head -c 200)"
+            echo "df: $(df -h . | tail -1)"
+          } > sync-debug.txt
+          python3 -c "import zipfile; z=zipfile.ZipFile('/tmp/jarvis-source.zip'); print('zip entries', len(z.namelist())); z.extractall('.')" && echo "unzip ok" || echo "unzip failed" >> sync-debug.txt
           rm -f .github/workflows/sync-source.yml
 
       - name: Commit files
@@ -32,4 +37,4 @@ jobs:
             git commit -m "Update Jarvis project files"
             git push
           fi
-# sync 2026-12-27c
+# sync 2026-12-27d
