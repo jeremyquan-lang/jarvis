@@ -101,9 +101,37 @@ export function toolCallToAction(tool: string, args: Record<string, unknown>): B
     case 'scroll':
       return { action: 'scroll', direction: shortString(args.direction, 10).toLowerCase() === 'up' ? 'up' : 'down' };
     case 'media': {
-      const media = shortString(args.media ?? args.command, 10).toLowerCase();
+      const media = shortString(args.media ?? args.command, 20).toLowerCase().replace(/[\s-]+/g, '_');
       if (media === 'play' || media === 'pause' || media === 'mute' || media === 'unmute') {
         return { action: 'media', media };
+      }
+      if (['volume_up', 'up', 'louder', 'increase', 'increase_volume', 'turn_it_up'].includes(media)) {
+        return { action: 'media', media: 'volume_up' };
+      }
+      if (['volume_down', 'down', 'quieter', 'lower', 'decrease', 'decrease_volume', 'turn_it_down'].includes(media)) {
+        return { action: 'media', media: 'volume_down' };
+      }
+      if (['volume', 'set_volume', 'volume_to'].includes(media)) {
+        const raw = args.level ?? args.value ?? args.volume ?? args.percent;
+        const level = typeof raw === 'string' ? Number(raw.replace(/%/g, '')) : Number(raw);
+        if (Number.isFinite(level)) {
+          return { action: 'media', media: 'volume', level: Math.min(100, Math.max(0, Math.round(level))) };
+        }
+      }
+      return null;
+    }
+    case 'volume_up':
+    case 'louder':
+      return { action: 'media', media: 'volume_up' };
+    case 'volume_down':
+    case 'quieter':
+      return { action: 'media', media: 'volume_down' };
+    case 'volume':
+    case 'set_volume': {
+      const raw = args.level ?? args.value ?? args.volume ?? args.percent;
+      const level = typeof raw === 'string' ? Number(raw.replace(/%/g, '')) : Number(raw);
+      if (Number.isFinite(level)) {
+        return { action: 'media', media: 'volume', level: Math.min(100, Math.max(0, Math.round(level))) };
       }
       return null;
     }
@@ -161,6 +189,9 @@ export function describeToolStep(action: BrowserAction): string {
     case 'scroll':
       return `scroll ${action.direction}`;
     case 'media':
+      if (action.media === 'volume_up') return 'turn the volume up';
+      if (action.media === 'volume_down') return 'turn the volume down';
+      if (action.media === 'volume') return `set the volume to ${action.level ?? 50}%`;
       return `${action.media} the video`;
     case 'clickVideo':
       return action.text ? `play video "${action.text}"` : 'play a video';
@@ -214,6 +245,12 @@ export function formatToolResult(action: BrowserAction, result: BrowserResult): 
     case 'scroll':
       return `Scrolled ${action.direction}.`;
     case 'media':
+      if (action.media === 'volume' || action.media === 'volume_up' || action.media === 'volume_down') {
+        if (typeof result.volume === 'number') {
+          return action.media === 'volume' ? `Volume set to ${result.volume}%.` : `Volume is at ${result.volume}%.`;
+        }
+        return action.media === 'volume' ? 'Volume changed.' : action.media === 'volume_up' ? 'Volume up.' : 'Volume down.';
+      }
       return action.media === 'pause'
         ? 'Paused the video.'
         : action.media === 'play'

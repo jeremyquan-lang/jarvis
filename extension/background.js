@@ -318,9 +318,68 @@ function pageRead() {
 }
 
 function pageScroll(args) {
-  const amount = Math.round(window.innerHeight * 0.75) * (args.direction === 'up' ? -1 : 1);
+  const direction = args.direction === 'up' ? 'up' : 'down';
+  const isShorts =
+    /\/shorts(\/|$)/.test(location.pathname) ||
+    Boolean(
+      document.querySelector('ytd-shorts #navigation-button-down, ytd-shorts #navigation-button-up, ytd-shorts #shorts-container'),
+    );
+
+  if (isShorts) {
+    // YouTube Shorts does not scroll the window. Use its own Next/Previous control first.
+    const labels = direction === 'down' ? ['Next video', 'Next'] : ['Previous video', 'Previous'];
+    const ids = direction === 'down' ? ['#navigation-button-down'] : ['#navigation-button-up'];
+    const selectors = [
+      ...ids.flatMap((id) => [id + ' button', id, 'ytd-shorts ' + id]),
+      ...labels.flatMap((label) => [
+        'ytd-shorts button[aria-label="' + label + '"]',
+        'ytd-shorts [role="button"][aria-label="' + label + '"]',
+        'button[aria-label="' + label + '"]',
+      ]),
+    ];
+    for (const selector of selectors) {
+      const found = document.querySelector(selector);
+      if (!found) continue;
+      const inner = found.tagName === 'BUTTON' ? found : found.querySelector('button');
+      const target = inner || found;
+      if (target.disabled === true) continue;
+      if (target.getAttribute('aria-disabled') === 'true') continue;
+      if (target.getAttribute('disabled') !== null) continue;
+      target.click();
+      return { ok: true, scrolled: direction, short: true };
+    }
+    // Fallback: scroll the Shorts snap container itself.
+    const containers = [document.querySelector('#shorts-container')].filter(Boolean);
+    for (const video of Array.from(document.querySelectorAll('video'))) {
+      let node = video.parentElement;
+      while (node && node !== document.body && node !== document.documentElement) {
+        const style = window.getComputedStyle(node);
+        if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight + 10) {
+          containers.push(node);
+          break;
+        }
+        node = node.parentElement;
+      }
+    }
+    for (const container of containers) {
+      if (container.scrollHeight <= container.clientHeight + 10) continue;
+      const step = container.clientHeight || window.innerHeight;
+      container.scrollBy({ top: direction === 'down' ? step : -step, behavior: 'smooth' });
+      return { ok: true, scrolled: direction, short: true };
+    }
+    // Last resort: send the keyboard shortcut that YouTube Shorts uses.
+    const key = direction === 'down' ? 'ArrowDown' : 'ArrowUp';
+    const code = direction === 'down' ? 40 : 38;
+    const options = { key, code: key, keyCode: code, which: code, bubbles: true, cancelable: true };
+    const target = document.querySelector('ytd-shorts') || document.body;
+    target.dispatchEvent(new KeyboardEvent('keydown', options));
+    target.dispatchEvent(new KeyboardEvent('keyup', options));
+    return { ok: true, scrolled: direction, short: true };
+  }
+
+  const amount = Math.round(window.innerHeight * 0.75) * (direction === 'up' ? -1 : 1);
   window.scrollBy({ top: amount, behavior: 'smooth' });
-  return { ok: true, scrolled: args.direction };
+  return { ok: true, scrolled: direction };
 }
 
 function pageClickVideo(args) {
@@ -345,6 +404,16 @@ function pageClickVideo(args) {
       }
     }
     return title;
+  };
+  const inView = (el) => {
+    const rect = el.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth;
+  };
+  const distanceFromCenter = (el) => {
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    return Math.abs(cx - window.innerWidth / 2) + Math.abs(cy - window.innerHeight / 2);
   };
   const anchors = Array.from(
     document.querySelectorAll(
@@ -381,6 +450,7 @@ function pageClickVideo(args) {
       if (item.title === wanted) score = 6;
       else if (item.title.includes(wanted)) score = 4;
       else score = words.filter((word) => item.title.includes(word)).length;
+      if (score > 0 && inView(item.el)) score += 0.5;
       if (score > best) {
         best = score;
         pick = item;
@@ -390,7 +460,14 @@ function pageClickVideo(args) {
       return { ok: false, error: 'I could not find a video titled like "' + args.text + '" on this page.' };
     }
   } else {
-    pick = items[0];
+    // No title given: pick the video the user sees on screen, not the first one in the page code.
+    const shown = items.filter((item) => inView(item.el));
+    if (shown.length) {
+      shown.sort((a, b) => distanceFromCenter(a.el) - distanceFromCenter(b.el));
+      pick = shown[0];
+    } else {
+      pick = items[0];
+    }
   }
   const target = pick.el;
   target.scrollIntoView({ block: 'center', inline: 'center' });
@@ -420,17 +497,33 @@ async function pageMedia(args) {
   };
   videos.sort((a, b) => score(b) - score(a));
   const video = videos[0];
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const volumeNow = () => Math.round(video.volume * 100);
+  if (command === 'volume_up' || command === 'volume_down') {
+    const step = command === 'volume_up' ? 0.1 : -0.1;
+    const next = clamp(Math.round((video.volume + step) * 100) / 100, 0, 1);
+    video.volume = next;
+    if (command === 'volume_up') video.muted = false;
+    return { ok: true, media: 'volume', volume: volumeNow(), muted: Boolean(video.muted) };
+  }
+  if (command === 'volume') {
+    const level = Number(args.level);
+    if (!Number.isFinite(level)) return { ok: false, error: 'I need a volume level for that.' };
+    video.volume = clamp(Math.round(level), 0, 100) / 100;
+    video.muted = video.volume === 0;
+    return { ok: true, media: 'volume', volume: volumeNow(), muted: Boolean(video.muted) };
+  }
   if (command === 'pause') {
     video.pause();
     return { ok: true, media: 'pause' };
   }
   if (command === 'mute') {
     video.muted = true;
-    return { ok: true, media: 'mute' };
+    return { ok: true, media: 'mute', volume: volumeNow(), muted: true };
   }
   if (command === 'unmute') {
     video.muted = false;
-    return { ok: true, media: 'unmute' };
+    return { ok: true, media: 'unmute', volume: volumeNow(), muted: false };
   }
   if (command === 'play') {
     try {
@@ -557,10 +650,16 @@ async function handleCommand(sender, command) {
       return runInTab(tab, pageKey, { key: ['Enter', 'Escape', 'Tab'].includes(command.key) ? command.key : 'Enter' });
     case 'scroll':
       return runInTab(tab, pageScroll, { direction: command.direction === 'up' ? 'up' : 'down' });
-    case 'media':
-      return runInTab(tab, pageMedia, {
-        command: ['play', 'pause', 'mute', 'unmute'].includes(command.media) ? command.media : '',
-      });
+    case 'media': {
+      const media = ['play', 'pause', 'mute', 'unmute', 'volume', 'volume_up', 'volume_down'].includes(command.media)
+        ? command.media
+        : '';
+      const mediaArgs = { command: media };
+      if (command.level !== undefined && command.level !== null && command.level !== '') {
+        mediaArgs.level = Number(command.level);
+      }
+      return runInTab(tab, pageMedia, mediaArgs);
+    }
     case 'clickVideo': {
       const clicked = await runInTab(tab, pageClickVideo, { text: String(command.text || '') });
       if (!clicked || !clicked.ok) return clicked;

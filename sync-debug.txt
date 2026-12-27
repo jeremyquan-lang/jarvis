@@ -1,0 +1,8 @@
+download: 200 556871 application/zip
+file: /tmp/jarvis-source.zip: Zip archive data, made by v3.0 UNIX, extract using at least v1.0, last modified Dec 27 2026 02:38:18, uncompressed size 0, method=store
+head: PK
+É›]
+extension/UT	z0kz0kuxd?léPK3­š]%ÜÊÈ³Ô³extension/icon.pngUT	‘40k¸60kuxd?lé4œcdM·…Û¶mÛ¶m÷´mÛ¶ªí™¶¦mÛ¶mÛ¸óŞˆïGUFTUœˆSgç~ÖZ™‘QJ
+’ğ08
+df: /dev/mapper/cow-root  145G   56G   90G  39% /
+unzip failed

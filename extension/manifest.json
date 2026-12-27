@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Jarvis Browser Control",
-  "version": "1.1.0",
-  "description": "Let Jarvis read, click, type, and play videos in the active tab you choose.",
+  "version": "1.2.0",
+  "description": "Let Jarvis read, click, type, scroll Shorts, change volume, and play videos in the active tab you choose.",
   "permissions": ["tabs", "scripting", "storage"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "background": {

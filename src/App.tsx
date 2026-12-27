@@ -1036,6 +1036,20 @@ export default function App() {
                 'The loaded browser extension is an old copy and cannot play videos yet. Tell the user to open chrome://extensions, click the reload arrow on the Jarvis extension, reload this page, then ask again.',
             };
           }
+          if (
+            action.action === 'media' &&
+            (action.media === 'volume' || action.media === 'volume_up' || action.media === 'volume_down') &&
+            !outcome.ok &&
+            /do not know that media command/i.test(outcome.error || '')
+          ) {
+            extensionOutdatedRef.current = true;
+            setExtensionOutdated(true);
+            outcome = {
+              ok: false,
+              error:
+                'The loaded browser extension is an old copy and cannot change the volume yet. Tell the user to open chrome://extensions, click the reload arrow on the Jarvis extension, reload this page, then ask again.',
+            };
+          }
           const summary = formatToolResult(action, outcome);
           if (outcome.ok) doneSteps.set(actionKey, summary);
           toolResults.push({ tool: stepLabel, ok: outcome.ok, result: summary });
@@ -2479,7 +2493,7 @@ export default function App() {
                   }}
                   title={
                     browserLinked && extensionOutdated
-                      ? 'The Jarvis extension is old. Open chrome://extensions and reload it.'
+                      ? 'The Jarvis extension is old. Open chrome://extensions and reload it to get Shorts scrolling, volume control, and video picking.'
                       : 'Let Jarvis read, click, and type in other tabs'
                   }
                 >

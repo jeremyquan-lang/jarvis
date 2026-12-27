@@ -1,10 +1,12 @@
+export type MediaAction = 'play' | 'pause' | 'mute' | 'unmute' | 'volume_up' | 'volume_down' | 'volume';
+
 export type BrowserAction =
   | { action: 'readTab' }
   | { action: 'click'; text: string }
   | { action: 'type'; text: string; field?: string; submit?: boolean }
   | { action: 'key'; key: 'Enter' | 'Escape' | 'Tab' }
   | { action: 'scroll'; direction: 'up' | 'down' }
-  | { action: 'media'; media: 'play' | 'pause' | 'mute' | 'unmute' }
+  | { action: 'media'; media: MediaAction; level?: number }
   | { action: 'clickVideo'; text?: string }
   | { action: 'openTab'; url: string }
   | { action: 'back' }
@@ -36,6 +38,9 @@ export interface BrowserResult {
   tabs?: BrowserTabInfo[];
   playing?: boolean;
   playError?: string;
+  volume?: number;
+  muted?: boolean;
+  short?: boolean;
 }
 
 const KEY_WORDS: Record<string, 'Enter' | 'Escape' | 'Tab'> = {
@@ -90,8 +95,12 @@ export function parseBrowserAction(input: string): BrowserAction | null {
 
   const clickMatch = /^(?:click|tap|hit|press)\s+(?:on\s+)?(?:the\s+)?(.+)$/i.exec(text);
   if (clickMatch) {
-    const target = trimClickTarget(clickMatch[1]);
-    if (target && target.length <= 80 && !target.includes('?')) {
+    const rawTarget = clickMatch[1].trim();
+    const target = trimClickTarget(rawTarget);
+    // "click a video on my fyp" and similar go to the AI, which picks a visible video.
+    const controlWord = /\b(?:button|link|tab|option|item|icon|menu item|checkbox|toggle)\s*$/i.test(rawTarget);
+    const videoPhrase = !controlWord && /\b(?:video|videos|short|shorts|reel|reels|fyp|feed|clip|clips)\b/i.test(target);
+    if (target && target.length <= 80 && !target.includes('?') && !videoPhrase) {
       return { action: 'click', text: target };
     }
     return null;
@@ -123,6 +132,17 @@ export function parseBrowserAction(input: string): BrowserAction | null {
       }
     }
   }
+
+  const volumeSet = /^(?:set|turn|put|change)\s+(?:the\s+)?(?:volume|sound)\s+(?:to|at)\s+(\d{1,3})(?:\s*(?:%|percent))?$/i.exec(text) ||
+    /^volume\s+(?:to\s+|at\s+)?(\d{1,3})(?:\s*(?:%|percent))?$/i.exec(text);
+  if (volumeSet) {
+    const level = Math.min(100, Math.max(0, Number(volumeSet[1])));
+    return { action: 'media', media: 'volume', level };
+  }
+  const volumeUp = /^(?:turn\s+(?:the\s+)?(?:volume|sound|it)\s+up|turn\s+up\s+(?:the\s+)?(?:volume|sound)|(?:volume|sound)\s+up|louder|increase\s+(?:the\s+)?(?:volume|sound)|volume\s+higher)(?:\s+(?:a bit|a little|a little bit|please|by\s+\d{1,3}\s*(?:%|percent)?))?$/i;
+  if (volumeUp.test(text)) return { action: 'media', media: 'volume_up' };
+  const volumeDown = /^(?:turn\s+(?:the\s+)?(?:volume|sound|it)\s+down|turn\s+down\s+(?:the\s+)?(?:volume|sound)|(?:volume|sound)\s+down|quieter|lower\s+(?:the\s+)?(?:volume|sound)|decrease\s+(?:the\s+)?(?:volume|sound)|volume\s+lower)(?:\s+(?:a bit|a little|a little bit|please|by\s+\d{1,3}\s*(?:%|percent)?))?$/i;
+  if (volumeDown.test(text)) return { action: 'media', media: 'volume_down' };
 
   const scrollMatch = /^scroll\s+(down|up)(?:\s+(?:a bit|a little|the page|a page|one page|please))?$/i.exec(text);
   if (scrollMatch) return { action: 'scroll', direction: scrollMatch[1].toLowerCase() as 'up' | 'down' };
@@ -177,13 +197,13 @@ export function isBrowserStatusQuery(input: string): boolean {
 
 export function browserStatusReply(linked: boolean): string {
   if (linked) {
-    return 'Yes. The browser link is active. I can act in the tab you used last. Ask in your own words, for example "go to YouTube and play one of the videos" or "find the settings button and click it", and I choose the steps. Fixed commands also work: "read this tab", "click Sign in", "type hello in the search box and press enter", "scroll down", "list tabs", or "switch to tab 2".';
+    return 'Yes. The browser link is active. I can act in the tab you used last. Ask in your own words, for example "go to YouTube and play one of the videos" or "find the settings button and click it", and I choose the steps. Fixed commands also work: "read this tab", "click Sign in", "type hello in the search box and press enter", "scroll down", "turn the volume up", "set the volume to 40%", "list tabs", or "switch to tab 2".';
   }
   return 'Not yet. The browser link is off on this page. Click "Link browser" above the chat, install the Jarvis extension once, reload this page, then ask again. Until then I cannot click or type in other tabs.';
 }
 
-/** Oldest extension version that can play a video with click_video. */
-export const EXTENSION_MIN_VERSION = '1.1.0';
+/** Oldest extension version that can play videos, scroll Shorts, and change volume. */
+export const EXTENSION_MIN_VERSION = '1.2.0';
 
 /** True when the linked extension is older than this app expects. */
 export function isExtensionOutdated(version: string | undefined): boolean {
@@ -216,7 +236,13 @@ export function describeBrowserResult(command: BrowserAction, result: BrowserRes
       return command.direction === 'down' ? 'Scrolled down.' : 'Scrolled up.';
     case 'openTab':
       return 'Opened a new tab.';
-    case 'media':
+    case 'media': {
+      if (command.media === 'volume' || command.media === 'volume_up' || command.media === 'volume_down') {
+        if (typeof result.volume === 'number') {
+          return command.media === 'volume' ? `Volume set to ${result.volume}%.` : `Volume is at ${result.volume}%.`;
+        }
+        return command.media === 'volume_up' ? 'Volume up.' : command.media === 'volume_down' ? 'Volume down.' : 'Volume changed.';
+      }
       return command.media === 'pause'
         ? 'Paused the video.'
         : command.media === 'play'
@@ -224,6 +250,7 @@ export function describeBrowserResult(command: BrowserAction, result: BrowserRes
           : command.media === 'mute'
             ? 'Muted the video.'
             : 'Sound is on.';
+    }
     case 'clickVideo':
       return result.playing === true
         ? `Playing "${result.clicked || command.text || 'the video'}".`
