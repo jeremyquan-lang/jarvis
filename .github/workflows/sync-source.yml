@@ -1,0 +1,32 @@
+name: Add project files
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  add-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download project files
+        run: |
+          curl -fsSL -o /tmp/jarvis-source.zip "https://jarvis-s47j61-preview.freebuff.site/source/jarvis-source.zip"
+          unzip -q -o /tmp/jarvis-source.zip -d .
+          rm -f .github/workflows/sync-source.yml
+
+      - name: Commit files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to add"
+          else
+            git commit -m "Add Jarvis project files"
+            git push
+          fi
