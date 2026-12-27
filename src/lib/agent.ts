@@ -11,7 +11,7 @@ export type AgentPlan =
   | { kind: 'answer'; text: string };
 
 /** Maximum browser actions Jarvis may run for one request. */
-export const AGENT_MAX_STEPS = 4;
+export const AGENT_MAX_STEPS = 6;
 export const MAX_LESSONS = 10;
 
 function stripFence(raw: string) {

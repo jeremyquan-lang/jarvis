@@ -164,6 +164,7 @@ export function buildSystemPrompt(rawOptions = {}) {
     year: 'numeric',
     timeZone,
   }).format(new Date());
+  const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone }).format(new Date());
 
   const parts = [];
   if (tone === 'direct') {
@@ -181,7 +182,7 @@ export function buildSystemPrompt(rawOptions = {}) {
   }
   parts.push('Use plain text only: no markdown, no bullet lists, no emojis, no code fences, and no headings.');
   parts.push('Be accurate. If you are unsure, say so plainly. Never claim to have completed a real-world action that you cannot perform.');
-  parts.push(`Today's date is ${today}.`);
+  parts.push(`Today's date is ${today}. The current local time is ${time}. Use these when the user asks about the time, date, or day.`);
   if (language !== 'en') parts.push(`Always reply in the user's selected language (${language}).`);
   if (memory.length) parts.push(`Facts the user asked you to remember: ${memory.join('; ')}.`);
   if (weather) parts.push(`Live weather data: ${weather}. Use it to answer weather questions.`);
@@ -206,6 +207,9 @@ export function buildSystemPrompt(rawOptions = {}) {
     );
     parts.push(
       'When you are done, or when no browser action is needed, reply with {"tool":"answer","text":"your short spoken reply"}. Put the normal reply only in the text field. Never ask the user to say or type fixed commands like "click Sign in". If asked whether the browser is linked, say that it is linked.',
+    );
+    parts.push(
+      'Tabs and planning: the open tool opens a new tab and makes it the active tab. Work on the active tab without switching tabs. Never call switch_tab, next_tab, or prev_tab unless the user asks to change tabs. Plan the shortest path: for a search and play, open the site (if it is not open), type the search, then click_video. Do not add steps the user did not ask for.',
     );
     parts.push(
       'Most requests need only one or two tool steps. As soon as a tool result says ok and the user has what they asked for, stop and reply with {"tool":"answer","text":"..."} right away. Never repeat an action that already succeeded. Never run an extra tool step just to check again.',

@@ -139,3 +139,11 @@ test('rate limiter allows up to the limit per window', () => {
   assert.equal(allow('b', 200), true);
   assert.equal(allow('a', 1100), true);
 });
+
+test('tool mode prompt gives the clock and tab rules to the AI', () => {
+  const prompt = buildSystemPrompt({ browserLinked: true, browserTools: true, timeZone: 'UTC' });
+  assert.match(prompt, /The current local time is \d{1,2}:\d{2} [AP]M\./);
+  assert.match(prompt, /Use these when the user asks about the time, date, or day/);
+  assert.match(prompt, /Never call switch_tab, next_tab, or prev_tab unless the user asks to change tabs/);
+  assert.match(prompt, /the open tool opens a new tab and makes it the active tab/i);
+});

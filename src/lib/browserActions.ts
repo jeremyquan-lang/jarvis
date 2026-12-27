@@ -177,7 +177,7 @@ export function isBrowserStatusQuery(input: string): boolean {
 
 export function browserStatusReply(linked: boolean): string {
   if (linked) {
-    return 'Yes. The browser link is active. I can act in the tab you used last with commands like "read this tab", "click Sign in", "type hello in the search box and press enter", "scroll down", "list tabs", or "switch to tab 2". I cannot do browser actions that are not one of these commands.';
+    return 'Yes. The browser link is active. I can act in the tab you used last. Ask in your own words, for example "go to YouTube and play one of the videos" or "find the settings button and click it", and I choose the steps. Fixed commands also work: "read this tab", "click Sign in", "type hello in the search box and press enter", "scroll down", "list tabs", or "switch to tab 2".';
   }
   return 'Not yet. The browser link is off on this page. Click "Link browser" above the chat, install the Jarvis extension once, reload this page, then ask again. Until then I cannot click or type in other tabs.';
 }

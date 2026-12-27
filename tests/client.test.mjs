@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { cleanForSpeech, takeSpeechChunks } from '../src/lib/speech.ts';
 import {
   extractWeatherPlace,
+  formatClockReply,
   isClosePageCommand,
   isSelfReviewCommand,
+  parseClockQuestion,
   parseFeedback,
   parseForget,
   parseMediaCommand,
@@ -371,6 +373,8 @@ test('browser link status questions answer from the real link state', () => {
   assert.equal(isBrowserStatusQuery('what is the time'), false);
   assert.match(browserStatusReply(true), /browser link is active/);
   assert.match(browserStatusReply(true), /click Sign in/);
+  assert.match(browserStatusReply(true), /play one of the videos/);
+  assert.doesNotMatch(browserStatusReply(true), /cannot do browser actions/);
   assert.match(browserStatusReply(false), /Link browser/);
   assert.match(browserStatusReply(false), /Not yet/);
 });
@@ -440,4 +444,22 @@ test('weather place extraction', () => {
   assert.equal(extractWeatherPlace('what is the weather in London today?'), 'London');
   assert.equal(extractWeatherPlace('weather forecast for New York please'), 'New York');
   assert.equal(extractWeatherPlace('what is the weather'), null);
+});
+
+test('plain time and date questions use the real clock', () => {
+  assert.equal(parseClockQuestion('what time is it?'), 'time');
+  assert.equal(parseClockQuestion("Hey Jarvis, what's the time?"), 'time');
+  assert.equal(parseClockQuestion('could you tell me the time, please'), 'time');
+  assert.equal(parseClockQuestion('What time is it right now'), 'time');
+  assert.equal(parseClockQuestion("what's today's date?"), 'date');
+  assert.equal(parseClockQuestion('what day is it'), 'date');
+  assert.equal(parseClockQuestion('what is the date today'), 'date');
+  assert.equal(parseClockQuestion('what time is it in Tokyo'), null);
+  assert.equal(parseClockQuestion('what time is the meeting'), null);
+  assert.equal(parseClockQuestion("what's on this tab"), null);
+  assert.equal(parseClockQuestion('what time does the shop open'), null);
+
+  const now = new Date(2026, 11, 27, 20, 29, 0);
+  assert.equal(formatClockReply('time', now), 'It is 8:29 PM, sir.');
+  assert.equal(formatClockReply('date', now), 'Today is Sunday, December 27, 2026, sir.');
 });

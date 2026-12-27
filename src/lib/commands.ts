@@ -164,6 +164,48 @@ export function parseFeedback(input: string): FeedbackResult | null {
   return null;
 }
 
+export type ClockQuestion = 'time' | 'date';
+
+/** Plain "what time is it" / "what's the date" questions, answered from the real clock. */
+export function parseClockQuestion(input: string): ClockQuestion | null {
+  let text = input
+    .trim()
+    .replace(/^(?:hey\s+jarvis[, ]+|jarvis[, ]+)/i, '')
+    .toLowerCase();
+  const trimTail = () => {
+    text = text
+      .replace(/[?!.,;:\s]+$/g, '')
+      .replace(/\s+(?:please|thanks|thank you|right now|now|sir|for me)$/i, '')
+      .replace(/[?!.,;:\s]+$/g, '')
+      .trim();
+  };
+  trimTail();
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = text.replace(/^(?:please\s+|(?:can|could|would|will)\s+you\s+(?:please\s+)?|do you know\s+|tell me\s+)/i, '').trim();
+    if (next === text) break;
+    text = next;
+    trimTail();
+  }
+  if (/^(?:what(?:'s| is) the time|what time is it|what time do you have|got the time|the time|current time)$/.test(text)) {
+    return 'time';
+  }
+  if (
+    /^(?:what(?:'s| is) (?:the|today(?:'s)?) date(?: today)?|what day is it(?: today)?|what(?:'s| is) today|today(?:'s)? date|the date|what(?:'s| is) the day(?: today)?)$/.test(
+      text,
+    )
+  ) {
+    return 'date';
+  }
+  return null;
+}
+
+export function formatClockReply(kind: ClockQuestion, now: Date): string {
+  if (kind === 'time') {
+    return `It is ${now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}, sir.`;
+  }
+  return `Today is ${now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}, sir.`;
+}
+
 export function extractWeatherPlace(text: string): string | null {
   const match = /\b(?:weather|forecast|temperature)\b[\s\S]*?\b(?:in|for|at)\s+([^?!.]+)/i.exec(text);
   if (!match) return null;

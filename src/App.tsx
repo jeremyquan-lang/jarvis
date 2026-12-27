@@ -34,8 +34,10 @@ import type {
 import { cleanForSpeech, takeSpeechChunks } from './lib/speech';
 import {
   extractWeatherPlace,
+  formatClockReply,
   isClosePageCommand,
   isSelfReviewCommand,
+  parseClockQuestion,
   parseFeedback,
   parseForget,
   parseMediaCommand,
@@ -950,6 +952,7 @@ export default function App() {
         // Tool steps run before the reply, so do not stream speech yet.
         streamOpenRef.current = false;
         const toolResults: AgentToolResult[] = [];
+        const doneSteps = new Map<string, string>();
         let finalReply = '';
         let lastSummary = '';
         let lastOk = true;
@@ -1001,6 +1004,16 @@ export default function App() {
             continue;
           }
           const stepLabel = describeToolStep(action);
+          const actionKey = JSON.stringify(action);
+          const done = doneSteps.get(actionKey);
+          if (done !== undefined) {
+            // The AI asked for a step that already worked. Do not run it twice.
+            const note = `Skipped: this exact step already ran in this request. Result: ${done}`;
+            toolResults.push({ tool: stepLabel, ok: true, result: note });
+            lastSummary = note;
+            lastOk = true;
+            continue;
+          }
           if (step === AGENT_MAX_STEPS) break;
           setMessages((previous) =>
             previous.map((message) =>
@@ -1024,6 +1037,7 @@ export default function App() {
             };
           }
           const summary = formatToolResult(action, outcome);
+          if (outcome.ok) doneSteps.set(actionKey, summary);
           toolResults.push({ tool: stepLabel, ok: outcome.ok, result: summary });
           lastSummary = summary;
           lastOk = outcome.ok;
@@ -1262,6 +1276,11 @@ export default function App() {
       lessonsRef.current = [];
       setLessons([]);
       localCommandReply(text, 'Okay, sir. I have cleared my browser lessons.');
+      return;
+    }
+    const clock = parseClockQuestion(text);
+    if (clock) {
+      localCommandReply(text, formatClockReply(clock, new Date()));
       return;
     }
     const fact = parseRemember(text);
